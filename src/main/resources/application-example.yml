@@ -1,0 +1,61 @@
+# =============================================
+# 配置示例文件
+# 使用方法：复制此文件为 application.yml 并填入真实值
+# =============================================
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sct-backend
+
+# =============================================
+# Web3j 配置 (Conflux eSpace)
+# =============================================
+web3:
+  # Conflux eSpace RPC 地址
+  # 测试网: https://evmtestnet.confluxrpc.com
+  # 主网: https://evm.confluxrpc.com
+  rpc-url: https://evmtestnet.confluxrpc.com
+  
+  # 合约地址（部署后填入）
+  # 示例：0x1234567890abcdef1234567890abcdef12345678
+  contract-address: YOUR_CONTRACT_ADDRESS_HERE
+  
+  # Owner 私钥（用于签名交易）
+  # 格式：0x 开头的 64 位十六进制字符串
+  # 示例：0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890
+  # ⚠️ 警告：
+  #   1. 请使用测试网账户，不要使用主网账户
+  #   2. 生产环境务必使用环境变量: export WEB3_PRIVATE_KEY=0x...
+  #   3. 切勿将包含真实私钥的配置文件提交到 Git
+  private-key: YOUR_PRIVATE_KEY_HERE
+  
+  # Gas 配置
+  gas:
+    # Gas Price (单位: Gwei)
+    # 建议值：测试网 1-20, 主网根据实时情况调整
+    price: 20
+    # Gas Limit
+    limit: 6000000
+  
+  # 事件监听配置
+  event-listener:
+    # 是否启用事件监听
+    enabled: true
+    # 轮询间隔（毫秒）
+    polling-interval: 3000
+    # 从哪个区块开始监听
+    # latest: 最新区块
+    # earliest: 创世区块
+    # 数字: 指定区块号
+    from-block: latest
+
+# =============================================
+# 日志配置
+# =============================================
+logging:
+  level:
+    root: INFO
+    com.example.sctbackend: DEBUG
+    org.web3j: DEBUG
