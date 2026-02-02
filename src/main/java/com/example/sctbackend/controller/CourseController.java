@@ -1,6 +1,6 @@
 package com.example.sctbackend.controller;
 
-import com.example.sctbackend.service.CourseService;
+import com.example.sctbackend.service.CourseServiceV2;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CourseController {
     
-    private final CourseService courseService;
+    private final CourseServiceV2 courseService;
     
     /**
      * 发布课程接口
@@ -78,7 +78,7 @@ public class CourseController {
             return ResponseEntity.ok(response);
             
         } catch (Exception e) {
-            log.error("❌ 课程发布失败", e);
+            log.error("课程发布失败", e);
             return ResponseEntity.internalServerError().body(createErrorResponse(e.getMessage()));
         }
     }

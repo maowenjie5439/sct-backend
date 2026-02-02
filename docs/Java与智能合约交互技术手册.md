@@ -27,7 +27,7 @@
 ### 技术选型理由
 
 - **Web3j**：Java 生态最成熟的以太坊客户端库
-- **不使用 Wrapper 类**：直接使用 `RawTransaction` + `FunctionEncoder`，便于理解底层原理
+- **两种交互方式**：既提供 `RawTransaction`（便于理解底层原理），也支持 Wrapper 类（生产开发更高效）
 - **轮询模式监听**：比 WebSocket 订阅更稳定，兼容性更好
 
 ---
@@ -49,13 +49,6 @@
     <groupId>org.web3j</groupId>
     <artifactId>core</artifactId>
     <version>4.9.8</version>
-</dependency>
-
-<!-- Lombok -->
-<dependency>
-    <groupId>org.projectlombok</groupId>
-    <artifactId>lombok</artifactId>
-    <optional>true</optional>
 </dependency>
 ```
 
@@ -190,7 +183,7 @@ public class Web3Config {
 }
 ```
 
-### 5.2 发送交易完整流程
+### 5.2 发送交易完整流程（RawTransaction 方式）
 
 ```java
 @Service
@@ -261,6 +254,55 @@ public class CourseService {
                                                          │  返回 TxHash │
                                                          └─────────────┘
 ```
+
+### 5.4 Wrapper 方式（推荐生产）
+
+**适用场景**：生产开发、多人协作、减少手写 ABI 代码  
+**优点**：类型安全、代码简洁、可读性高
+
+#### 5.4.1 生成 Wrapper 类
+
+1) 将 ABI 放入 `src/main/resources/contracts/PrepaidEducation.json`  
+2) 运行生成命令：
+
+```bash
+mvn web3j:generate-sources
+```
+
+生成文件路径示例：
+```
+src/main/java/com/example/sctbackend/contract/PrepaidEducation.java
+```
+
+#### 5.4.2 使用 Wrapper 调用合约
+
+```java
+@Service
+public class CourseServiceV2 {
+
+    private final PrepaidEducation contract;
+
+    public CourseServiceV2(Web3j web3j, Credentials credentials, Web3Config config) {
+        this.contract = PrepaidEducation.load(
+            config.getContractAddress(),
+            web3j,
+            credentials,
+            new StaticGasProvider(config.getGasPrice(), config.getGasLimit())
+        );
+    }
+
+    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx) throws Exception {
+        TransactionReceipt receipt = contract.createCourse(
+            BigInteger.valueOf(courseId),
+            totalLessons,
+            totalPriceCfx
+        ).send();
+        return receipt.getTransactionHash();
+    }
+}
+```
+
+> **注意**：Wrapper 方式同样使用 `credentials` 签名交易，Gas 费用由该账户支付。
 
 ---
 
