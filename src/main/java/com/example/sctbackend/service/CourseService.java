@@ -40,19 +40,20 @@ public class CourseService {
      * @param totalPriceCfx 课程总价 (单位: CFX)
      * @return 交易哈希
      */
-    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx) {
+    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx, String merchant) {
         try {
             log.info("========================================");
             log.info("开始发布课程");
             log.info("课程ID: {}", courseId);
             log.info("总课时数: {}", totalLessons);
             log.info("课程价格: {} CFX", totalPriceCfx);
+            log.info("机构地址: {}", merchant);
             log.info("========================================");
             
             // ============================================================
             // 步骤 1: 构造函数调用数据 (ABI 编码)
             // ============================================================
-            String encodedFunction = encodeFunctionCall(courseId, totalLessons, totalPriceCfx);
+            String encodedFunction = encodeFunctionCall(courseId, totalLessons, totalPriceCfx, merchant);
             log.debug("函数编码: {}", encodedFunction);
             
             // ============================================================
@@ -120,14 +121,15 @@ public class CourseService {
      * @param totalPriceCfx 课程价格 (CFX)
      * @return 编码后的十六进制字符串
      */
-    private String encodeFunctionCall(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx) {
+    private String encodeFunctionCall(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx, String merchant) {
         // 定义函数签名
         Function function = new Function(
             "createCourse",  // 函数名
             Arrays.asList(   // 输入参数列表
                 new Uint256(BigInteger.valueOf(courseId)),   // _courseId
                 new Uint256(totalLessons),                   // _totalLessons
-                new Uint256(totalPriceCfx)                   // _totalPriceCfx
+                new Uint256(totalPriceCfx),                  // _totalPriceCfx
+                new org.web3j.abi.datatypes.Address(merchant) // _merchant
             ),
             Collections.emptyList()  // 输出参数（此函数无返回值）
         );

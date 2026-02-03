@@ -19,6 +19,7 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
         uint256 price;           // 课程总价 (单位: drip)
         uint256 totalLessons;    // 总课时数
         uint256 pricePerLesson;  // 单节课价格
+        address merchant;        // 课程所属机构收款地址
         bool isActive;
     }
 
@@ -31,8 +32,7 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
         uint256 startTime;
     }
 
-    address public merchant;     // 培训机构收款地址
-    address public regulator;    // 监管方地址 (可选，用于多签或紧急冻结)
+    address public regulator;    // 监管方地址 (可选)
 
     mapping(uint256 => Course) public courses;
     mapping(address => mapping(uint256 => StudentCourse)) public studentCourses;
@@ -41,9 +41,10 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
     event LessonCompleted(address indexed student, uint256 indexed courseId, uint256 lessonNumber);
     event RefundIssued(address indexed student, uint256 indexed courseId, uint256 amount);
     event FundsReleased(address indexed merchant, uint256 amount);
+    event CourseCreated(uint256 indexed courseId, address indexed merchant, uint256 totalPrice);
+    event CourseStatusUpdated(uint256 indexed courseId, bool isActive);
 
-    constructor(address _merchant, address _regulator) Ownable() {
-        merchant = _merchant;
+    constructor(address _regulator) Ownable() {
         regulator = _regulator;
     }
 
@@ -56,10 +57,16 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
 
     // 1. 机构发布课程
     // 注意：_totalPriceCfx 使用 CFX 单位（如 10 表示 10 CFX）
-    function createCourse(uint256 _courseId, uint256 _totalLessons, uint256 _totalPriceCfx) external onlyOwner {
+    function createCourse(
+        uint256 _courseId,
+        uint256 _totalLessons,
+        uint256 _totalPriceCfx,
+        address _merchant
+    ) external onlyOwner {
         require(courses[_courseId].id == 0, "Course already exists");
         require(_totalLessons > 0, "Lessons must be > 0");
         require(_totalPriceCfx > 0, "Price must be > 0");
+        require(_merchant != address(0), "Merchant is required");
         uint256 totalPrice = _totalPriceCfx * CFX_DECIMALS;
         require(totalPrice / CFX_DECIMALS == _totalPriceCfx, "Price overflow");
         uint256 pricePerLesson = totalPrice / _totalLessons;
@@ -68,8 +75,10 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
             price: totalPrice,
             totalLessons: _totalLessons,
             pricePerLesson: pricePerLesson,
+            merchant: _merchant,
             isActive: true
         });
+        emit CourseCreated(_courseId, _merchant, totalPrice);
     }
 
     // 2. 学生购买课程 (支持直接发送 CFX)
@@ -114,11 +123,11 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
         sc.amountReleased += releaseAmount;
         
         // 转账给机构
-        (bool success, ) = merchant.call{value: releaseAmount}("");
+        (bool success, ) = course.merchant.call{value: releaseAmount}("");
         require(success, "Transfer to merchant failed");
 
         emit LessonCompleted(_student, _courseId, sc.lessonsTaken);
-        emit FundsReleased(merchant, releaseAmount);
+        emit FundsReleased(course.merchant, releaseAmount);
     }
 
     // 4. 学生申请退款 (退还剩余资金)
@@ -137,5 +146,13 @@ contract PrepaidEducation is Ownable, ReentrancyGuard {
         require(success, "Refund failed");
 
         emit RefundIssued(msg.sender, _courseId, remainingAmount);
+    }
+
+    // 5. 单课程上下架
+    function setCourseActive(uint256 _courseId, bool _active) external onlyOwner {
+        Course storage course = courses[_courseId];
+        require(course.id != 0, "Course not found");
+        course.isActive = _active;
+        emit CourseStatusUpdated(_courseId, _active);
     }
 }

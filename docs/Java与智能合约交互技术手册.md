@@ -110,14 +110,15 @@
 将函数调用转换为十六进制数据：
 
 ```
-函数签名: createCourse(uint256,uint256,uint256)
-参数: (1001, 10, 100)
+函数签名: createCourse(uint256,uint256,uint256,address)
+参数: (1001, 10, 100, 0xb8A47beBC055A45d9fd13331b1DDcD88c512B44A)
 
 编码结果:
 0xbb07c8ec                                                         ← 函数选择器 (前4字节)
 00000000000000000000000000000000000000000000000000000000000003e9   ← courseId
 000000000000000000000000000000000000000000000000000000000000000a   ← totalLessons
 0000000000000000000000000000000000000000000000000000000000000064   ← totalPriceCfx
+000000000000000000000000b8A47beBC055A45d9fd13331b1DDcD88c512B44A   ← merchant
 ```
 
 ### 4.4 事件 (Event)
@@ -195,7 +196,7 @@ public class CourseService {
     private final Web3Config web3Config;
     private final RawTransactionManager transactionManager;
     
-    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx) {
+    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx, String merchant) {
         
         // ========== 步骤 1: ABI 编码 ==========
         Function function = new Function(
@@ -203,7 +204,8 @@ public class CourseService {
             Arrays.asList(
                 new Uint256(BigInteger.valueOf(courseId)),
                 new Uint256(totalLessons),
-                new Uint256(totalPriceCfx)
+                new Uint256(totalPriceCfx),
+                new Address(merchant)
             ),
             Collections.emptyList()  // 返回值类型（此函数无返回）
         );
@@ -269,6 +271,14 @@ public class CourseService {
 mvn web3j:generate-sources
 ```
 
+**合约变更后如何重新生成：**
+
+当合约 ABI 发生变化（如新增/修改函数参数）时，重新执行同一命令即可覆盖生成的 Java Wrapper：
+
+```bash
+mvn clean web3j:generate-sources
+```
+
 生成文件路径示例：
 ```
 src/main/java/com/example/sctbackend/contract/PrepaidEducation.java
@@ -291,11 +301,12 @@ public class CourseServiceV2 {
         );
     }
 
-    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx) throws Exception {
+    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx, String merchant) throws Exception {
         TransactionReceipt receipt = contract.createCourse(
             BigInteger.valueOf(courseId),
             totalLessons,
-            totalPriceCfx
+            totalPriceCfx,
+            merchant
         ).send();
         return receipt.getTransactionHash();
     }

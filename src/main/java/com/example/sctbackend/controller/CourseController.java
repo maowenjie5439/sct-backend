@@ -32,7 +32,8 @@ public class CourseController {
      * {
      *   "courseId": 1001,
      *   "totalLessons": 10,
-     *   "totalPriceCfx": 100
+     *   "totalPriceCfx": 100,
+     *   "merchant": "0xb8A47beBC055A45d9fd13331b1DDcD88c512B44A"
      * }
      * 
      * @param request 课程创建请求
@@ -55,12 +56,17 @@ public class CourseController {
             if (request.getTotalPriceCfx() == null || request.getTotalPriceCfx().compareTo(BigInteger.ZERO) <= 0) {
                 return ResponseEntity.badRequest().body(createErrorResponse("价格必须大于0"));
             }
+
+            if (request.getMerchant() == null || request.getMerchant().isBlank()) {
+                return ResponseEntity.badRequest().body(createErrorResponse("机构地址不能为空"));
+            }
             
             // 调用服务层发布课程
             String transactionHash = courseService.createCourse(
                 request.getCourseId(),
                 request.getTotalLessons(),
-                request.getTotalPriceCfx()
+                request.getTotalPriceCfx(),
+                request.getMerchant()
             );
             
             // 返回成功响应
@@ -72,7 +78,8 @@ public class CourseController {
             response.put("course", Map.of(
                 "courseId", request.getCourseId(),
                 "totalLessons", request.getTotalLessons(),
-                "totalPriceCfx", request.getTotalPriceCfx()
+                "totalPriceCfx", request.getTotalPriceCfx(),
+                "merchant", request.getMerchant()
             ));
             
             return ResponseEntity.ok(response);
@@ -126,5 +133,10 @@ public class CourseController {
          * 课程总价，单位: CFX (必填)
          */
         private BigInteger totalPriceCfx;
+
+        /**
+         * 机构收款地址 (必填)
+         */
+        private String merchant;
     }
 }

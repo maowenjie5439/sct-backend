@@ -13,15 +13,20 @@ import org.web3j.abi.datatypes.Address;
 import org.web3j.abi.datatypes.Event;
 import org.web3j.abi.datatypes.generated.Uint256;
 import org.web3j.protocol.Web3j;
+import io.reactivex.disposables.Disposable;
 import org.web3j.protocol.core.DefaultBlockParameter;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.methods.request.EthFilter;
 import org.web3j.protocol.core.methods.response.EthBlockNumber;
 import org.web3j.protocol.core.methods.response.EthLog;
 import org.web3j.protocol.core.methods.response.Log;
+import org.web3j.protocol.websocket.WebSocketService;
 
 import java.math.BigInteger;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -45,8 +50,20 @@ public class CourseEventListener {
         thread.setDaemon(true);
         return thread;
     });
+    private static final int MAX_PROCESSED_LOG_CACHE_SIZE = 5000;
+    private final Map<String, Boolean> processedLogCache = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+                return size() > MAX_PROCESSED_LOG_CACHE_SIZE;
+            }
+        }
+    );
     private final AtomicReference<BigInteger> lastProcessedBlock = new AtomicReference<>();
     private String eventSignatureHash;
+    private WebSocketService wsService;
+    private Web3j wsWeb3j;
+    private Disposable logSubscription;
     
     /**
      * 在服务启动时自动订阅事件
@@ -79,11 +96,15 @@ public class CourseEventListener {
             // ============================================================
             // 步骤 4: 启动轮询任务 (使用 eth_getLogs)
             // ============================================================
-            long pollingInterval = web3Config.getEventListener().getPollingInterval();
-            scheduler.scheduleWithFixedDelay(this::pollLogsSafely, 0, pollingInterval, TimeUnit.MILLISECONDS);
+            startPollingIfEnabled();
+            
+            // ============================================================
+            // 步骤 5: 启动订阅监听 (WebSocket)，轮询作为兜底
+            // ============================================================
+            startSubscriptionIfEnabled();
             
             log.info("事件监听器已启动");
-            log.info("轮询间隔: {} ms", pollingInterval);
+            log.info("轮询间隔: {} ms", web3Config.getEventListener().getPollingInterval());
             
         } catch (Exception e) {
             log.error("启动事件监听器失败", e);
@@ -96,6 +117,7 @@ public class CourseEventListener {
     @PreDestroy
     public void stopListening() {
         scheduler.shutdownNow();
+        stopSubscriptionSafely();
         log.info("事件监听器已停止");
     }
     
@@ -163,6 +185,82 @@ public class CourseEventListener {
             
         } catch (Exception e) {
             log.error("处理事件失败", e);
+        }
+    }
+
+    /**
+     * 启动轮询兜底（可独立开关）
+     */
+    private void startPollingIfEnabled() {
+        if (!Boolean.TRUE.equals(web3Config.getEventListener().getEnablePolling())) {
+            log.info("事件轮询未启用");
+            return;
+        }
+        long pollingInterval = web3Config.getEventListener().getPollingInterval();
+        scheduler.scheduleWithFixedDelay(this::pollLogsSafely, 0, pollingInterval, TimeUnit.MILLISECONDS);
+        log.info("事件轮询已启动");
+    }
+
+    /**
+     * 启动 WebSocket 订阅（用于低延迟实时监听）
+     */
+    private void startSubscriptionIfEnabled() {
+        if (!Boolean.TRUE.equals(web3Config.getEventListener().getEnableSubscription())) {
+            log.info("事件订阅未启用，继续使用轮询兜底");
+            return;
+        }
+        String wsUrl = web3Config.getEventListener().getWsUrl();
+        if (wsUrl == null || wsUrl.trim().isEmpty()) {
+            log.warn("未配置 web3.event-listener.ws-url，订阅未启动");
+            return;
+        }
+        try {
+            wsService = new WebSocketService(wsUrl, false);
+            wsService.connect();
+            wsWeb3j = Web3j.build(wsService);
+
+            EthFilter filter = new EthFilter(
+                DefaultBlockParameterName.LATEST,
+                DefaultBlockParameterName.LATEST,
+                web3Config.getNormalizedContractAddress()
+            );
+            filter.addSingleTopic(eventSignatureHash);
+
+            logSubscription = wsWeb3j.ethLogFlowable(filter).subscribe(
+                this::handleSubscriptionLog,
+                error -> log.error("事件订阅异常", error)
+            );
+            log.info("事件订阅已启动，WS: {}", wsUrl);
+        } catch (Exception e) {
+            log.error("启动事件订阅失败，将继续使用轮询兜底", e);
+        }
+    }
+
+    /**
+     * 关闭 WebSocket 订阅
+     */
+    private void stopSubscriptionSafely() {
+        try {
+            if (logSubscription != null && !logSubscription.isDisposed()) {
+                logSubscription.dispose();
+            }
+            if (wsWeb3j != null) {
+                wsWeb3j.shutdown();
+            }
+            if (wsService != null) {
+                wsService.close();
+            }
+        } catch (Exception e) {
+            log.warn("关闭事件订阅时出现异常", e);
+        }
+    }
+
+    /**
+     * 订阅回调处理（使用去重缓存，避免与轮询重复处理）
+     */
+    private void handleSubscriptionLog(Log log) {
+        if (markLogIfNew(log)) {
+            handleCoursePurchasedEvent(log);
         }
     }
     
@@ -256,7 +354,9 @@ public class CourseEventListener {
         log.info("发现事件日志: {} 条", logs.getLogs().size());
         for (EthLog.LogResult<?> logResult : logs.getLogs()) {
             Log log = (Log) logResult.get();
-            handleCoursePurchasedEvent(log);
+            if (markLogIfNew(log)) {
+                handleCoursePurchasedEvent(log);
+            }
         }
 
         // 6. 更新进度
@@ -277,5 +377,29 @@ public class CourseEventListener {
             return BigInteger.ZERO;
         }
         return ((org.web3j.protocol.core.DefaultBlockParameterNumber) fromBlock).getBlockNumber();
+    }
+
+    /**
+     * 生成日志去重 key，避免订阅与轮询重复处理
+     */
+    private boolean markLogIfNew(Log log) {
+        String key = buildLogKey(log);
+        if (key == null) {
+            return true;
+        }
+        synchronized (processedLogCache) {
+            if (processedLogCache.containsKey(key)) {
+                return false;
+            }
+            processedLogCache.put(key, Boolean.TRUE);
+        }
+        return true;
+    }
+
+    private String buildLogKey(Log log) {
+        if (log.getTransactionHash() == null || log.getLogIndex() == null) {
+            return null;
+        }
+        return log.getTransactionHash() + ":" + log.getLogIndex();
     }
 }

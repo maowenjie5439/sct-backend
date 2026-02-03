@@ -28,13 +28,14 @@ echo 请求体:
 echo {
 echo   "courseId": 1001,
 echo   "totalLessons": 10,
-echo   "totalPriceCfx": 100
+echo   "totalPriceCfx": 100,
+echo   "merchant": "0xb8A47beBC055A45d9fd13331b1DDcD88c512B44A"
 echo }
 echo.
 echo 响应:
 curl -X POST "%BASE_URL%/create" ^
   -H "Content-Type: application/json" ^
-  -d "{\"courseId\": 1001, \"totalLessons\": 10, \"totalPriceCfx\": 100}"
+  -d "{\"courseId\": 1001, \"totalLessons\": 10, \"totalPriceCfx\": 100, \"merchant\": \"0xb8A47beBC055A45d9fd13331b1DDcD88c512B44A\"}"
 echo.
 echo.
 

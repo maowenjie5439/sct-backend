@@ -31,7 +31,8 @@ cat <<EOF
 {
   "courseId": 1001,
   "totalLessons": 10,
-  "totalPriceCfx": 100
+  "totalPriceCfx": 100,
+  "merchant": "0xb8A47beBC055A45d9fd13331b1DDcD88c512B44A"
 }
 EOF
 echo ""
@@ -42,7 +43,8 @@ curl -X POST "$BASE_URL/create" \
   -d '{
     "courseId": 1001,
     "totalLessons": 10,
-    "totalPriceCfx": 100
+    "totalPriceCfx": 100,
+    "merchant": "0xb8A47beBC055A45d9fd13331b1DDcD88c512B44A"
   }' \
   -w "\n\n"
 

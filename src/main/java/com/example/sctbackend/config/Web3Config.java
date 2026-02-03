@@ -68,8 +68,11 @@ public class Web3Config {
     @Data
     public static class EventListenerConfig {
         private Boolean enabled;
+        private Boolean enablePolling;
         private Long pollingInterval;
         private String fromBlock;
+        private Boolean enableSubscription;
+        private String wsUrl;
     }
     
     /**

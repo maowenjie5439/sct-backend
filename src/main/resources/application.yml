@@ -18,7 +18,7 @@ web3:
   
   # 合约地址 (部署后填入)
   # 注意：必须用引号包裹，否则 YAML 会把 0x 开头的值当作十六进制数字解析
-  contract-address: "0xEA9D8EEd095cf70c12F1D45aEbd710Ca8918be28"
+  contract-address: "0xBDEC33C9e72588Ae3573ea182f5fE5033d2F4c93"
   
   # Owner 账户私钥 (用于签名交易)
   # 注意：必须用引号包裹，否则可能被错误解析
@@ -36,10 +36,17 @@ web3:
   event-listener:
     # 是否启用事件监听
     enabled: true
+    # 是否启用轮询兜底
+    enable-polling: true
     # 轮询间隔 (毫秒)
     polling-interval: 3000
     # 从哪个区块开始监听 (latest = 最新区块)
     from-block: latest
+    # 是否启用 WebSocket 订阅（低延迟实时）
+    enable-subscription: false
+    # WebSocket 地址（需节点支持 eth_subscribe）
+    # 例如：wss://evmtestnet.confluxrpc.com/ws
+    ws-url: wss://evmtestnet.confluxrpc.org/ws
 
 # =============================================
 # 日志配置

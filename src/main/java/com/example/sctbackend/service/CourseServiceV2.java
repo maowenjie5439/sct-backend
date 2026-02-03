@@ -10,6 +10,7 @@ import org.web3j.crypto.Credentials;
 import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
 import org.web3j.tx.gas.StaticGasProvider;
+import org.web3j.tuples.generated.Tuple6;
 
 import java.math.BigInteger;
 
@@ -63,20 +64,22 @@ public class CourseServiceV2 {
      * @param totalPriceCfx 课程价格（CFX）
      * @return 交易哈希
      */
-    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx) {
+    public String createCourse(Long courseId, BigInteger totalLessons, BigInteger totalPriceCfx, String merchant) {
         try {
             log.info("========================================");
             log.info("【Wrapper V2】发布课程");
             log.info("课程ID: {}", courseId);
             log.info("总课时: {}", totalLessons);
             log.info("价格: {} CFX", totalPriceCfx);
+            log.info("机构地址: {}", merchant);
             log.info("========================================");
             
             // ⭐ 核心代码：只需一行！
             TransactionReceipt receipt = contract.createCourse(
                 BigInteger.valueOf(courseId),
                 totalLessons,
-                totalPriceCfx
+                totalPriceCfx,
+                merchant
             ).send();
             
             String txHash = receipt.getTransactionHash();
@@ -117,13 +120,15 @@ public class CourseServiceV2 {
     }
     
     /**
-     * 【Wrapper 方式】查询商户地址
+     * 【Wrapper 方式】查询课程所属机构地址
      */
-    public String getMerchant() {
+    public String getCourseMerchant(Long courseId) {
         try {
-            return contract.merchant().send();
+            Tuple6<BigInteger, BigInteger, BigInteger, BigInteger, String, Boolean> course =
+                contract.courses(BigInteger.valueOf(courseId)).send();
+            return course.getValue5(); // merchant
         } catch (Exception e) {
-            log.error("查询商户失败", e);
+            log.error("查询课程机构失败", e);
             throw new RuntimeException("查询失败: " + e.getMessage(), e);
         }
     }
